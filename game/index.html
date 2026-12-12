@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Labyrinth — a maze game</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+    background: radial-gradient(1100px 700px at 25% -10%, #274b3a 0%, #12241c 55%, #0a1712 100%);
+    color: #f3ecd9; overflow-x: hidden;
+  }
+  #app { max-width: 1240px; margin: 0 auto; padding: 14px 18px 18px; }
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  #logo { font-size: 34px; line-height: 1; filter: drop-shadow(0 0 10px #ffcf6e88); }
+  h1 { margin: 0; font-size: 30px; letter-spacing: .5px; }
+  h1 .gold { color: #ffcf6e; }
+  #tagline { margin: 2px 0 0; color: #b9cdbd; font-size: 14px; }
+  #hud { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
+  .stat {
+    background: #ffffff14; border: 1px solid #ffffff2b; border-radius: 12px;
+    padding: 6px 14px; text-align: center; min-width: 92px;
+  }
+  .stat .label { display: block; font-size: 11px; letter-spacing: 2px; color: #a8c3ae; }
+  .stat .value { display: block; font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  main { display: flex; gap: 16px; margin-top: 14px; align-items: flex-start; }
+  #stage { position: relative; flex: 1 1 auto; max-width: min(812px, calc(100vh - 126px)); margin: 0 auto; }
+  #maze {
+    width: 100%; aspect-ratio: 1; display: block; border-radius: 18px;
+    border: 3px solid #ffcf6e55; box-shadow: 0 18px 50px #000a, 0 0 0 6px #00000033;
+    background: #173527; cursor: pointer; touch-action: none;
+  }
+  #message {
+    position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+    background: #0c1a13dd; border: 1px solid #ffcf6e88; color: #ffe9b0;
+    padding: 8px 18px; border-radius: 999px; font-size: 16px; font-weight: 600;
+    opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap;
+  }
+  #message.show { opacity: 1; }
+  .overlay {
+    position: absolute; inset: 0; border-radius: 18px; display: flex;
+    flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    background: radial-gradient(600px 420px at 50% 38%, #1d3d2acc, #08130de8);
+    padding: 28px; z-index: 3;
+  }
+  .overlay[hidden] { display: none; }
+  .overlay h2 { margin: 0 0 6px; font-size: 46px; }
+  .overlay p { margin: 6px 0; color: #d8e6d2; font-size: 17px; max-width: 560px; line-height: 1.45; }
+  .overlay .big-emoji { font-size: 58px; filter: drop-shadow(0 0 16px #ffcf6e99); }
+  .stars { font-size: 44px; letter-spacing: 8px; color: #ffcf6e; text-shadow: 0 0 18px #ffcf6e88; }
+  .stars .dim { color: #5a6b5e; text-shadow: none; }
+  #win-stats { display: flex; gap: 12px; margin: 14px 0 4px; flex-wrap: wrap; justify-content: center; }
+  aside { width: 330px; flex: 0 0 330px; display: flex; flex-direction: column; gap: 14px; }
+  .card {
+    background: #ffffff10; border: 1px solid #ffffff26; border-radius: 16px; padding: 14px 16px;
+  }
+  .card h3 { margin: 0 0 10px; font-size: 13px; letter-spacing: 2.5px; color: #ffcf6e; }
+  #minimap { width: 252px; max-width: 100%; margin: 0 auto; aspect-ratio: 1; display: block; border-radius: 10px; background: #0a1712; }
+  #map-legend { display: flex; gap: 14px; margin-top: 8px; font-size: 13px; color: #c6d8c8; flex-wrap: wrap; }
+  #explored-bar { height: 10px; border-radius: 6px; background: #00000055; overflow: hidden; margin-top: 10px; }
+  #explored-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #57c785, #ffcf6e); transition: width .3s; }
+  #explored-text { font-size: 13px; color: #c6d8c8; margin-top: 5px; }
+  .levels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 11px; border: 1px solid #ffffff33;
+    background: #ffffff14; color: #f3ecd9; padding: 9px 10px; font-weight: 600;
+  }
+  button:hover { background: #ffffff26; }
+  button.active { background: #ffcf6e; color: #3a2a05; border-color: #ffcf6e; }
+  button.primary {
+    background: linear-gradient(180deg, #ffd97e, #f2b63c); color: #3a2a05; border: none;
+    font-size: 19px; padding: 13px 34px; white-space: nowrap; border-radius: 999px; margin-top: 16px;
+    box-shadow: 0 8px 24px #f2b63c55;
+  }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .btn-row button { flex: 1; }
+  #objective { font-size: 15px; line-height: 1.5; color: #e6efdd; margin: 0; }
+  #objective b { color: #ffcf6e; }
+  .keys { font-size: 13.5px; color: #b9cdbd; line-height: 1.9; margin: 0; }
+  kbd {
+    background: #00000066; border: 1px solid #ffffff3d; border-bottom-width: 3px;
+    border-radius: 6px; padding: 1px 7px; font-family: inherit; font-size: 12.5px; color: #fff;
+  }
+  #dpad { display: grid; grid-template-columns: repeat(3, 56px); gap: 6px; justify-content: center; }
+  #dpad button { height: 48px; font-size: 20px; padding: 0; }
+  #dpad .blank { visibility: hidden; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 900px) {
+    main { flex-direction: column; }
+    aside { width: 100%; flex: none; }
+    #hud { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div id="logo" aria-hidden="true">🏮</div>
+    <div>
+      <h1>Lantern <span class="gold">Labyrinth</span></h1>
+      <p id="tagline">Find the brass key, light the way, and escape through the glowing gate.</p>
+    </div>
+    <div id="hud">
+      <div class="stat"><span class="label">LEVEL</span><span class="value" id="hud-level">1</span></div>
+      <div class="stat"><span class="label">TIME</span><span class="value" id="hud-time">0:00.0</span></div>
+      <div class="stat"><span class="label">MOVES</span><span class="value" id="hud-moves">0</span></div>
+      <div class="stat"><span class="label">GEMS</span><span class="value" id="hud-gems">💎 0/5</span></div>
+      <div class="stat"><span class="label">KEY</span><span class="value" id="hud-key">—</span></div>
+    </div>
+  </header>
+
+  <main>
+    <section id="stage">
+      <canvas id="maze" width="960" height="960" aria-label="Maze game board. Use arrow keys or WASD to move, or click a cell to walk there."></canvas>
+      <div id="message" role="status"></div>
+
+      <div class="overlay" id="title-screen">
+        <div class="big-emoji" aria-hidden="true">🏮</div>
+        <h2>Lantern Labyrinth</h2>
+        <p>Every maze is grown fresh. Wander the hedges with your lantern,
+           grab the <b style="color:#ffcf6e">brass key 🗝️</b>, collect the gems 💎,
+           and reach the glowing <b style="color:#7ef0b2">EXIT gate</b> — against the clock.</p>
+        <p>Your map on the right fills in as you explore. Fewer moves and a faster time earn more stars ⭐.</p>
+        <button class="primary" id="play-button">▶&nbsp; Start exploring</button>
+        <p style="font-size:14px;color:#a8c3ae">Arrow keys / WASD to move · click a cell to walk there · H for a hint</p>
+      </div>
+
+      <div class="overlay" id="win-screen" hidden>
+        <div class="big-emoji" aria-hidden="true">🏆</div>
+        <h2 id="win-title">You escaped!</h2>
+        <div class="stars" id="win-stars">★★★</div>
+        <div id="win-stats">
+          <div class="stat"><span class="label">TIME</span><span class="value" id="win-time">0:00.0</span></div>
+          <div class="stat"><span class="label">MOVES</span><span class="value" id="win-moves">0</span></div>
+          <div class="stat"><span class="label">GEMS</span><span class="value" id="win-gems">0/5</span></div>
+          <div class="stat"><span class="label">BEST TIME</span><span class="value" id="win-best">—</span></div>
+        </div>
+        <p id="win-note"></p>
+        <div class="btn-row" style="gap:12px">
+          <button class="primary" id="next-button">Next level →</button>
+          <button class="primary" id="again-button" style="background:#ffffff22;color:#f3ecd9;box-shadow:none">↻ Play again</button>
+        </div>
+      </div>
+    </section>
+
+    <aside>
+      <div class="card">
+        <h3>🗺️ EXPLORER'S MAP</h3>
+        <canvas id="minimap" width="480" height="480" aria-label="Minimap that fills in as you explore"></canvas>
+        <div id="map-legend">
+          <span>⚪ you</span><span>⭐ exit</span><span>🗝️ key</span><span>💎 gem</span>
+        </div>
+        <div id="explored-bar"><div id="explored-fill"></div></div>
+        <div id="explored-text">Explored 0% of the maze</div>
+      </div>
+
+      <div class="card">
+        <h3>🌿 CHOOSE A MAZE</h3>
+        <div class="levels" id="level-buttons"></div>
+        <p id="level-name" style="margin:10px 0 0;color:#c6d8c8;font-size:14px"></p>
+      </div>
+
+      <div class="card">
+        <h3>🎯 OBJECTIVE</h3>
+        <p id="objective">Find the <b>brass key 🗝️</b>, then escape through the
+          <b>glowing EXIT gate ⭐</b>. Gems 💎 are bonus treasure — grab them all for a perfect run.</p>
+      </div>
+
+      <div class="card">
+        <div class="btn-row">
+          <button id="new-button">↻ New maze</button>
+          <button id="hint-button">💡 Hint (3)</button>
+          <button id="sound-button">🔊 Sound</button>
+        </div>
+        <p class="keys" style="margin-top:12px">
+          <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move ·
+          click a cell to walk there<br>
+          <kbd>H</kbd> hint · <kbd>R</kbd> restart · <kbd>N</kbd> new maze · <kbd>M</kbd> mute · <kbd>1</kbd>–<kbd>5</kbd> level
+        </p>
+        <div id="dpad" aria-label="On-screen direction pad">
+          <span class="blank"></span><button data-dir="0,-1" aria-label="Move up">↑</button><span class="blank"></span>
+          <button data-dir="-1,0" aria-label="Move left">←</button><button data-dir="0,1" aria-label="Move down">↓</button><button data-dir="1,0" aria-label="Move right">→</button>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
