@@ -19,6 +19,17 @@ import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTES, INDEX_HTML_MAX_BYTES, type DossierCaps } from './vendor/makefun-game.ts';
 
+// Lantern Labyrinth — my entry for this maze competition. Each maze is
+// generated fresh (13x13 up to 29x29 across five themed levels): carry the
+// lantern through the hedges, find the brass key hidden in a dead end,
+// gather the gems, and slip out of the glowing EXIT gate against the clock.
+// An explorer's map fills in as you walk, three hints are allowed per maze,
+// and fast, efficient escapes earn up to three stars. This entrypoint simply
+// hands the static game/ folder and its screenshots to the judge unchanged.
+const GAME_TITLE = 'Lantern Labyrinth';
+const GAME_TAGLINE = 'find the brass key, gather the gems, escape by lantern light';
+console.log(`Handing in ${GAME_TITLE}: ${GAME_TAGLINE}.`);
+
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
